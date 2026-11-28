@@ -15,6 +15,8 @@
       - rpi-ws281x
       - fastapi
       - uvicorn[standard]
+      - gpiozero
+      - psutil
 
   - name: Ensure directories exist
     file:
@@ -27,6 +29,7 @@
     - path: /opt/aoi-led-api
     - path: /opt/aoi-led-api/app
     - path: /opt/aoi-led-api/dist
+    - path: /opt/aoi-trigger
 
   - name: Deploy AOI LED Control API
     copy:
@@ -52,3 +55,24 @@
       enabled: true
     tags:
     - app
+
+  - name: Deploy AOI Trigger Daemon
+    copy:
+      src: "{{ item.src }}"
+      dest: "{{ item.dest }}"
+      mode: "{{ item.mode | default('0644') }}"
+    loop:
+    - dest: /opt/aoi-trigger/aoi_trigger.py
+      src: aoi-trigger/aoi_trigger.py
+    - dest: /etc/systemd/system/aoi-trigger.service
+      src: aoi-trigger/aoi-trigger.service
+    tags:
+    - trigger
+
+  - name: Ensure aoi-trigger is active
+    service:
+      name: aoi-trigger
+      state: started
+      enabled: true
+    tags:
+    - trigger

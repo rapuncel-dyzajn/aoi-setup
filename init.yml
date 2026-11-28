@@ -8,8 +8,8 @@
   serial: 1
 
   vars:
-    boot_configs:
-    - file: /boot/firmware/config.txt
+    system_configs:
+    - dest: /boot/firmware/config.txt
       content: |
         {{ ansible_managed | comment }}
         # For more options and information see
@@ -69,10 +69,9 @@
         dtoverlay=imx708,cam0
         dtoverlay=dwc2,dr_mode=host
         enable_uart=1
-        core_freq_min=500
 
       # https://docs.cloud-init.io/en/latest/reference/network-config-format-v2.html
-    - file: /boot/firmware/network-config
+    - dest: /boot/firmware/network-config
       content: |
         {{ ansible_managed | comment }}
         network:
@@ -87,10 +86,23 @@
               dhcp6: true
               optional: true
 
+    - dest: /etc/udev/rules.d/99-usb-automount.rules
+      content: |
+        {{ ansible_managed | comment }}
+        ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="partition", ENV{ID_FS_USAGE}=="filesystem", RUN+="/usr/bin/systemd-run --no-block --collect /usr/bin/pmount --umask 000 --noatime %E{DEVNAME}"
+        ACTION=="remove", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="partition", RUN+="/usr/bin/systemd-run --no-block --collect /usr/bin/pumount --lazy %E{DEVNAME}"
+
   pre_tasks:
 
   - debug:
       msg: "`{{ ansible_facts['distribution'] }}` `{{ ansible_facts['distribution_version'] }}`"
+
+  - name: Deploy AOI Trigger Daemon
+    copy:
+      content: "{{ item.content }}"
+      dest: "{{ item.dest }}"
+      mode: "{{ item.mode | default('0644') }}"
+    loop: "{{ system_configs }}"
 
   - name: apt update_cache
     apt:
@@ -113,3 +125,4 @@
       - zip
       - unzip
       - git
+      - pmount
